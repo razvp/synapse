@@ -587,6 +587,7 @@ class EventCreationHandler:
         state_map: Optional[StateMap[str]] = None,
         for_batch: bool = False,
         current_state_group: Optional[int] = None,
+        skip_check_event_allowed: bool = False,
     ) -> tuple[EventBase, UnpersistedEventContextBase]:
         """
         Given a dict from a client, create a new event. If bool for_batch is true, will
@@ -740,6 +741,7 @@ class EventCreationHandler:
             state_map=state_map,
             for_batch=for_batch,
             current_state_group=current_state_group,
+            skip_check_event_allowed=skip_check_event_allowed,
         )
 
         # In an ideal world we wouldn't need the second part of this condition. However,
@@ -968,6 +970,7 @@ class EventCreationHandler:
         ignore_shadow_ban: bool = False,
         outlier: bool = False,
         depth: Optional[int] = None,
+        skip_check_event_allowed: bool = False,
     ) -> tuple[EventBase, int]:
         """
         Creates an event, then sends it.
@@ -1092,6 +1095,7 @@ class EventCreationHandler:
                 ignore_shadow_ban=ignore_shadow_ban,
                 outlier=outlier,
                 depth=depth,
+                skip_check_event_allowed=skip_check_event_allowed,
             )
 
     async def _create_and_send_nonmember_event_locked(
@@ -1105,6 +1109,7 @@ class EventCreationHandler:
         ignore_shadow_ban: bool = False,
         outlier: bool = False,
         depth: Optional[int] = None,
+        skip_check_event_allowed: bool = False,
     ) -> tuple[EventBase, int]:
         room_id = event_dict["room_id"]
 
@@ -1133,6 +1138,7 @@ class EventCreationHandler:
                     state_event_ids=state_event_ids,
                     outlier=outlier,
                     depth=depth,
+                    skip_check_event_allowed=skip_check_event_allowed,
                 )
                 context = await unpersisted_context.persist(event)
 
@@ -1227,6 +1233,7 @@ class EventCreationHandler:
         state_map: Optional[StateMap[str]] = None,
         for_batch: bool = False,
         current_state_group: Optional[int] = None,
+        skip_check_event_allowed: bool = False,
     ) -> tuple[EventBase, UnpersistedEventContextBase]:
         """Create a new event for a local client. If bool for_batch is true, will
         create an event using the prev_event_ids, and will create an event context for
@@ -1374,23 +1381,24 @@ class EventCreationHandler:
         if requester:
             context.app_service = requester.app_service
 
-        res, new_content = await self._third_party_event_rules.check_event_allowed(
-            event, context
-        )
-        if res is False:
-            logger.info(
-                "Event %s forbidden by third-party rules",
-                event,
+        if not skip_check_event_allowed:
+            res, new_content = await self._third_party_event_rules.check_event_allowed(
+                event, context
             )
-            raise SynapseError(
-                403, "This event is not allowed in this context", Codes.FORBIDDEN
-            )
-        elif new_content is not None:
-            # the third-party rules want to replace the event. We'll need to build a new
-            # event.
-            event, context = await self._rebuild_event_after_third_party_rules(
-                new_content, event
-            )
+            if res is False:
+                logger.info(
+                    "Event %s forbidden by third-party rules",
+                    event,
+                )
+                raise SynapseError(
+                    403, "This event is not allowed in this context", Codes.FORBIDDEN
+                )
+            elif new_content is not None:
+                # the third-party rules want to replace the event. We'll need to build a new
+                # event.
+                event, context = await self._rebuild_event_after_third_party_rules(
+                    new_content, event
+                )
 
         self.validator.validate_new(event, self.config)
         await self._validate_event_relation(event)

@@ -159,6 +159,8 @@ class RoomCreateRestServlet(TransactionRestServlet):
         super().__init__(hs)
         self._room_creation_handler = hs.get_room_creation_handler()
         self.auth = hs.get_auth()
+        # TODO: Get this from config
+        self._skip_check_event_allowed_for_room_creation = True
 
     def register(self, http_server: HttpServer) -> None:
         PATTERNS = "/createRoom"
@@ -181,7 +183,9 @@ class RoomCreateRestServlet(TransactionRestServlet):
         self, request: SynapseRequest, requester: Requester
     ) -> tuple[int, JsonDict]:
         room_id, _, _ = await self._room_creation_handler.create_room(
-            requester, self.get_room_config(request)
+            requester,
+            self.get_room_config(request),
+            skip_check_event_allowed=self._skip_check_event_allowed_for_room_creation,
         )
 
         return 200, {"room_id": room_id}
