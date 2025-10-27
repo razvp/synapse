@@ -1041,6 +1041,7 @@ class RoomCreationHandler:
         ratelimit: bool = True,
         creator_join_profile: Optional[JsonDict] = None,
         ignore_forced_encryption: bool = False,
+        skip_check_event_allowed: bool = False,
     ) -> tuple[str, Optional[RoomAlias], int]:
         """Creates a new room.
 
@@ -1320,6 +1321,7 @@ class RoomCreationHandler:
             creator_join_profile=creator_join_profile,
             ignore_forced_encryption=ignore_forced_encryption,
             creation_event_with_context=creation_event_with_context,
+            skip_check_event_allowed=skip_check_event_allowed,
         )
 
         # we avoid dropping the lock between invites, as otherwise joins can
@@ -1347,6 +1349,7 @@ class RoomCreationHandler:
                     new_room=True,
                     prev_event_ids=[last_sent_event_id],
                     depth=depth,
+                    skip_check_event_allowed=skip_check_event_allowed,
                 )
                 last_sent_event_id = member_event_id
                 depth += 1
@@ -1372,6 +1375,7 @@ class RoomCreationHandler:
                 id_access_token=id_access_token,
                 prev_event_ids=[last_sent_event_id],
                 depth=depth,
+                skip_check_event_allowed=skip_check_event_allowed,
             )
             last_sent_event_id = member_event_id
             depth += 1
@@ -1433,6 +1437,7 @@ class RoomCreationHandler:
         creation_event_with_context: Optional[
             tuple[EventBase, synapse.events.snapshot.EventContext]
         ] = None,
+        skip_check_event_allowed: bool = False,
     ) -> tuple[int, str, int]:
         """Sends the initial events into a new room. Sends the room creation, membership,
         and power level events into the room sequentially, then creates and batches up the
@@ -1527,6 +1532,7 @@ class RoomCreationHandler:
                 # state_map since it is modified below.
                 state_map=dict(state_map),
                 for_batch=for_batch,
+                skip_check_event_allowed=skip_check_event_allowed,
             )
 
             depth += 1

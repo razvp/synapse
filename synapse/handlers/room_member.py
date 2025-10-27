@@ -405,6 +405,7 @@ class RoomMemberHandler(metaclass=abc.ABCMeta):
         require_consent: bool = True,
         outlier: bool = False,
         origin_server_ts: Optional[int] = None,
+        skip_check_event_allowed: bool = False,
     ) -> tuple[str, int]:
         """
         Internal membership update function to get an existing event or create
@@ -489,6 +490,7 @@ class RoomMemberHandler(metaclass=abc.ABCMeta):
                     depth=depth,
                     require_consent=require_consent,
                     outlier=outlier,
+                    skip_check_event_allowed=skip_check_event_allowed,
                 )
                 context = await unpersisted_context.persist(event)
                 prev_state_ids = await context.get_prev_state_ids(
@@ -584,6 +586,7 @@ class RoomMemberHandler(metaclass=abc.ABCMeta):
         state_event_ids: Optional[list[str]] = None,
         depth: Optional[int] = None,
         origin_server_ts: Optional[int] = None,
+        skip_check_event_allowed: bool = False,
     ) -> tuple[str, int]:
         """Update a user's membership in a room.
 
@@ -676,6 +679,7 @@ class RoomMemberHandler(metaclass=abc.ABCMeta):
                             state_event_ids=state_event_ids,
                             depth=depth,
                             origin_server_ts=origin_server_ts,
+                            skip_check_event_allowed=skip_check_event_allowed,
                         )
 
         return result
@@ -698,6 +702,7 @@ class RoomMemberHandler(metaclass=abc.ABCMeta):
         state_event_ids: Optional[list[str]] = None,
         depth: Optional[int] = None,
         origin_server_ts: Optional[int] = None,
+        skip_check_event_allowed: bool = False,
     ) -> tuple[str, int]:
         """Helper for update_membership.
 
@@ -940,6 +945,7 @@ class RoomMemberHandler(metaclass=abc.ABCMeta):
                 require_consent=require_consent,
                 outlier=outlier,
                 origin_server_ts=origin_server_ts,
+                skip_check_event_allowed=skip_check_event_allowed,
             )
 
         latest_event_ids = await self.store.get_prev_events_for_room(room_id)
@@ -1198,6 +1204,7 @@ class RoomMemberHandler(metaclass=abc.ABCMeta):
             require_consent=require_consent,
             outlier=outlier,
             origin_server_ts=origin_server_ts,
+            skip_check_event_allowed=skip_check_event_allowed,
         )
 
     async def check_for_any_membership_in_room(
@@ -1614,6 +1621,7 @@ class RoomMemberHandler(metaclass=abc.ABCMeta):
         id_access_token: str,
         prev_event_ids: Optional[list[str]] = None,
         depth: Optional[int] = None,
+        skip_check_event_allowed: bool = False,
     ) -> tuple[str, int]:
         """Invite a 3PID to a room.
 
@@ -1680,7 +1688,12 @@ class RoomMemberHandler(metaclass=abc.ABCMeta):
             # user_may_invite) because we'll do it further down the line anyway (in
             # update_membership_locked).
             event_id, stream_id = await self.update_membership(
-                requester, UserID.from_string(invitee), room_id, "invite", txn_id=txn_id
+                requester,
+                UserID.from_string(invitee),
+                room_id,
+                "invite",
+                txn_id=txn_id,
+                skip_check_event_allowed=skip_check_event_allowed,
             )
         else:
             # Check if the spamchecker(s) allow this invite to go through.
@@ -1711,6 +1724,7 @@ class RoomMemberHandler(metaclass=abc.ABCMeta):
                 id_access_token=id_access_token,
                 prev_event_ids=prev_event_ids,
                 depth=depth,
+                skip_check_event_allowed=skip_check_event_allowed,
             )
             event_id = event.event_id
 
@@ -1728,6 +1742,7 @@ class RoomMemberHandler(metaclass=abc.ABCMeta):
         id_access_token: str,
         prev_event_ids: Optional[list[str]] = None,
         depth: Optional[int] = None,
+        skip_check_event_allowed: bool = False,
     ) -> tuple[EventBase, int]:
         room_state = await self._storage_controllers.state.get_current_state(
             room_id,
@@ -1823,6 +1838,7 @@ class RoomMemberHandler(metaclass=abc.ABCMeta):
             txn_id=txn_id,
             prev_event_ids=prev_event_ids,
             depth=depth,
+            skip_check_event_allowed=skip_check_event_allowed,
         )
         return event, stream_id
 
